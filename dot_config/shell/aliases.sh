@@ -38,3 +38,5 @@ if [[ "$TERM" = "xterm-kitty" ]]; then
 fi
 
 alias skills='npx skills'
+
+alias claude-course='CLAUDE_CONFIG_DIR=$HOME/.claude-course claude'
