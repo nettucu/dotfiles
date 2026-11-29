@@ -7,6 +7,12 @@ export XDG_DATA_HOME=${XDG_DATA_HOME:-${HOME}/.local/share}
 command -v nvim >/dev/null 2>&1 && export EDITOR="nvim" || export EDITOR="vim"
 export VISUAL="${EDITOR}"
 
+# SSH agent: keys come from KeePassXC. macOS launchd provides the agent; on Linux
+# fall back to the systemd user unit (systemctl --user enable --now ssh-agent.socket).
+if [[ -z "${SSH_AUTH_SOCK:-}" && -S "${XDG_RUNTIME_DIR:-}/ssh-agent.socket" ]]; then
+  export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/ssh-agent.socket"
+fi
+
 # Prefer GNU utilities from Homebrew on macOS.
 if [[ "$(uname)" == "Darwin" ]]; then
   if [[ -d "/opt/homebrew" ]]; then

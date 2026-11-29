@@ -80,10 +80,10 @@ proxy_off() {
 
 # Returns 0 if on work network. Checks (fast first, network last):
 #   1. DNS search domain contains oracle.com
-#   2. Default route goes through a VPN tunnel interface
-#   3. Proxy host is reachable (slow — only runs if 1 & 2 fail)
+#   2. Proxy host is reachable (fails fast off-network: the name does not resolve)
+# VPN-like routes prove nothing: macOS always has default routes on utun*.
 _proxy_detect() {
-    local _os
+    local _os _host="${_WORK_PROXY#http://}"
     _os="$(uname)"
 
     # 1. DNS search domain (no network, fast)
@@ -93,20 +93,17 @@ _proxy_detect() {
         grep -qE "^search\s.*${_WORK_DOMAIN}" /etc/resolv.conf 2>/dev/null && return 0
     fi
 
-    # 2. VPN tunnel interface on default route (no network, fast)
+    # 2. Proxy reachable (macOS nc needs -G to bound the connect time)
     if [[ "$_os" == "Darwin" ]]; then
-        netstat -rn 2>/dev/null | awk '/^default/{print $NF}' | grep -q "^utun" && return 0
+        nc -z -G2 -w2 "${_host%:*}" "${_host##*:}" 2>/dev/null
     else
-        ip route show default 2>/dev/null | grep -qE "dev (tun|vpn)[0-9]" && return 0
+        nc -z -w2 "${_host%:*}" "${_host##*:}" 2>/dev/null
     fi
-
-    # 3. Proxy reachable (network — fallback only)
-    nc -z -w2 www-proxy-wdc.oraclecorp.com 80 2>/dev/null && return 0
-
-    return 1
 }
 
-# Auto-configure proxy on shell startup
+# Auto-configure proxy on shell startup; drop a work proxy inherited from a parent process.
 if _proxy_detect; then
     proxy_on
+elif [[ "$http_proxy" == "$_WORK_PROXY" ]]; then
+    proxy_off
 fi
